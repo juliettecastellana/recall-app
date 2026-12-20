@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { SignInButton, SignOutButton, useUser, useAuth } from '@clerk/nextjs'
 import { createClient } from '@supabase/supabase-js'
+import katex from 'katex'
 
 function sm2(card, quality) {
   let { interval = 1, repetitions = 0, easeFactor = 2.5 } = card
@@ -60,46 +61,20 @@ const THEMES = {
 
 function MathText({ text }) {
   if (!text) return <span></span>
-  const parts = text.split(/(\$[^$]+\$)/)
+  const parts = String(text).split(/(\$\$[^$]+\$\$|\$[^$]+\$)/)
   return (
     <span>
       {parts.map((part, i) => {
-        if (part.startsWith('$') && part.endsWith('$')) {
-          const math = part.slice(1, -1)
-          const fracMatch = math.match(/^\\frac\{([^}]+)\}\{([^}]+)\}$/)
-          if (fracMatch) {
-            const num = fracMatch[1].replace(/\\pm/g,'±').replace(/\\sqrt\{([^}]+)\}/g,'√($1)').replace(/\^2/g,'²').replace(/\^3/g,'³').replace(/\{|\}/g,'').replace(/\\/g,'')
-            const den = fracMatch[2].replace(/\{|\}/g,'').replace(/\\/g,'')
-            return (
-              <span key={i} style={{display:'inline-flex',flexDirection:'column',alignItems:'center',verticalAlign:'middle',fontSize:'0.85em',lineHeight:'1.2',margin:'0 3px',fontFamily:'Georgia, serif',fontStyle:'italic'}}>
-                <span style={{borderBottom:'1px solid currentColor',paddingBottom:'2px',textAlign:'center'}}>{num}</span>
-                <span style={{paddingTop:'2px',textAlign:'center'}}>{den}</span>
-              </span>
-            )
+        const isDisplay = part.length > 4 && part.startsWith('$$') && part.endsWith('$$')
+        const isInline = !isDisplay && part.length > 2 && part.startsWith('$') && part.endsWith('$')
+        if (isDisplay || isInline) {
+          const math = isDisplay ? part.slice(2, -2) : part.slice(1, -1)
+          try {
+            const html = katex.renderToString(math, { throwOnError: false, displayMode: isDisplay })
+            return <span key={i} dangerouslySetInnerHTML={{ __html: html }} />
+          } catch (e) {
+            return <span key={i}>{part}</span>
           }
-          const readable = math
-            .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1)/($2)')
-            .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
-            .replace(/\\pm/g, '±').replace(/\\times/g, '×').replace(/\\div/g, '÷')
-            .replace(/\\Delta/g, 'Δ').replace(/\\delta/g, 'δ').replace(/\\pi/g, 'π')
-            .replace(/\\theta/g, 'θ').replace(/\\alpha/g, 'α').replace(/\\beta/g, 'β')
-            .replace(/\\gamma/g, 'γ').replace(/\\lambda/g, 'λ').replace(/\\mu/g, 'μ')
-            .replace(/\\sigma/g, 'σ').replace(/\\infty/g, '∞').replace(/\\neq/g, '≠')
-            .replace(/\\leq/g, '≤').replace(/\\geq/g, '≥').replace(/\\approx/g, '≈')
-            .replace(/\\cdot/g, '·').replace(/\\Leftrightarrow/g, '⟺')
-            .replace(/\\leftrightarrow/g, '↔').replace(/\\Rightarrow/g, '⟹')
-            .replace(/\\rightarrow/g, '→').replace(/\\leftarrow/g, '←')
-            .replace(/\\left|\\right/g, '')
-            .replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\^4/g, '⁴')
-            .replace(/\^x/g, 'ˣ').replace(/\^t/g, 'ᵗ').replace(/\^n/g, 'ⁿ')
-            .replace(/\^\{([^}]+)\}/g, '^($1)').replace(/\^([a-zA-Z0-9]+)/g, '^$1')
-            .replace(/_\{([^}]+)\}/g, '₍$1₎')
-            .replace(/_(\w)/g, (_, c) => {
-              const sub = {'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉','n':'ₙ','i':'ᵢ','k':'ₖ'}
-              return sub[c] || '[' + c + ']'
-            })
-            .replace(/\{|\}/g, '').replace(/\\/g, '')
-          return <span key={i} style={{fontFamily:'Georgia, serif', fontStyle:'italic'}}>{readable}</span>
         }
         return <span key={i}>{part}</span>
       })}
@@ -429,8 +404,18 @@ export default function Home() {
   }
 
   async function detectSubjects(setsToUse) {
-    const data = setsToUse || sets
-    if (data.length === 0) return
+    const rawSets = setsToUse || sets
+    if (rawSets.length === 0) return
+    // mark cards the student missed (rated Blackout/Hard -> SM-2 resets repetitions) and put them first
+    const data = rawSets.map(s => {
+      if (s.type === 'video' || !s.cards || s.cards.length === 0) return s
+      const marked = s.cards.map(c => {
+        const studied = !!c.lastReview
+        const missed = studied && (c.repetitions || 0) === 0
+        return { ...c, q: (missed ? '[MISSED] ' : studied ? '[KNOWN] ' : '') + c.q, _missed: missed }
+      })
+      return { ...s, cards: [...marked.filter(c => c._missed), ...marked.filter(c => !c._missed)] }
+    })
     setLoadingSubjects(true)
     try {
       const res = await fetch('/api/learn', {
