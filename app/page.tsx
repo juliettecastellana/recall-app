@@ -108,7 +108,7 @@ function MathText({ text }) {
 }
 
 function localKey(userId) {
-  return userId ? 'recall_data_' + userId : null
+  return userId ? 'recall_data_' + userId : 'recall_data_guest'
 }
 
 export default function Home() {
@@ -173,7 +173,7 @@ export default function Home() {
   const playerRef = useRef(null)
   const wasFullscreen = useRef(false)
 
-  const { user } = useUser()
+  const { user, isLoaded } = useUser()
   const { getToken } = useAuth()
   const C = THEMES[themeName]
 
@@ -185,28 +185,28 @@ export default function Home() {
   const prevUserRef = useRef(null)
 
   useEffect(() => {
+    if (!isLoaded) return
+
     setSets([]); setArchivedSets([]); setSetsCreated(0); setStreak(0)
     setThemeName('pink'); setSubjects([])
 
     async function loadData() {
-      if (!user) return
+      if (user) {
+        prevUserRef.current = user
+        try {
+          const db = await getSupabase()
+          const { data: row } = await db.from('sets').select('data').eq('user_id', user.id).maybeSingle()
+          if (row?.data) {
+            const d = row.data
+            setSets(d.sets || []); setArchivedSets(d.archivedSets || [])
+            setSetsCreated(d.setsCreated || 0); setStreak(d.streak || 0)
+            if (d.theme && THEMES[d.theme]) setThemeName(d.theme)
+            return
+          }
+        } catch (e) { console.log('Supabase load error:', e) }
+      }
 
-      prevUserRef.current = user
-
-      try {
-        const db = await getSupabase()
-        const { data: row } = await db.from('sets').select('data').eq('user_id', user.id).maybeSingle()
-        if (row?.data) {
-          const d = row.data
-          setSets(d.sets || []); setArchivedSets(d.archivedSets || [])
-          setSetsCreated(d.setsCreated || 0); setStreak(d.streak || 0)
-          if (d.theme && THEMES[d.theme]) setThemeName(d.theme)
-          return
-        }
-      } catch (e) { console.log('Supabase load error:', e) }
-
-      const key = localKey(user.id)
-      if (!key) return
+      const key = localKey(user?.id)
       try {
         const saved = localStorage.getItem(key)
         if (!saved) return
@@ -218,7 +218,7 @@ export default function Home() {
     }
 
     loadData()
-  }, [user])
+  }, [user, isLoaded])
 
   useEffect(() => {
     const close = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setOpenMenu(null) }
@@ -231,9 +231,9 @@ export default function Home() {
       sets: newSets, archivedSets: newArchived, setsCreated: newCreated,
       streak: newStreak, lastStudyDate: lastDate || new Date().toDateString(), theme: themeName
     }
+    const key = localKey(user?.id)
+    try { localStorage.setItem(key, JSON.stringify(data)) } catch (e) {}
     if (user) {
-      const key = localKey(user.id)
-      if (key) { try { localStorage.setItem(key, JSON.stringify(data)) } catch (e) {} }
       try {
         const db = await getSupabase()
         await db.from('sets').upsert({ user_id: user.id, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
@@ -258,20 +258,16 @@ export default function Home() {
 
   function changeTheme(t) {
     setThemeName(t)
+    const key = localKey(user?.id)
+    try {
+      const saved = localStorage.getItem(key)
+      const d = saved ? JSON.parse(saved) : {}
+      localStorage.setItem(key, JSON.stringify({...d, theme: t}))
+    } catch (e) {}
     if (user) {
-      const key = localKey(user.id)
-      if (key) {
+      getSupabase().then(db => {
         try {
           const saved = localStorage.getItem(key)
-          const d = saved ? JSON.parse(saved) : {}
-          localStorage.setItem(key, JSON.stringify({...d, theme: t}))
-        } catch (e) {}
-      }
-      getSupabase().then(db => {
-        const key2 = localKey(user.id)
-        if (!key2) return
-        try {
-          const saved = localStorage.getItem(key2)
           const d = saved ? JSON.parse(saved) : {}
           db.from('sets').upsert({ user_id: user.id, data: {...d, theme: t}, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
         } catch (e) {}
@@ -763,13 +759,17 @@ export default function Home() {
                 ))}
               </div>
 
-              {!user ? (
-                <div style={{background:C.s1,border:`2px solid ${C.border}`,borderRadius:'16px',padding:'40px 24px',textAlign:'center'}}>
-                  <div style={{fontSize:'18px',fontWeight:'500',marginBottom:'8px',...serifStyle}}>Welcome to Recall</div>
-                  <div style={{fontSize:'14px',color:C.text3,marginBottom:'20px'}}>Sign in to save your sets and track your progress.</div>
-                  <button onClick={()=>setScreen('settings')} style={{padding:'10px 24px',background:C.accent,border:'none',borderRadius:'8px',color:'white',fontSize:'13px',cursor:'pointer',fontFamily:'inherit',fontWeight:'500'}}>Sign in</button>
+              {!user && (
+                <div style={{background:C.accentDim,border:`1px solid ${C.accent}40`,borderRadius:'12px',padding:'12px 16px',marginBottom:'20px',fontSize:'13px',color:C.accentText}}>
+                  You're in guest mode: your sets are saved on this device.{' '}
+                  <SignInButton mode="modal">
+                    <span style={{textDecoration:'underline',cursor:'pointer',fontWeight:'500'}}>Sign in</span>
+                  </SignInButton>{' '}
+                  to sync them across devices.
                 </div>
-              ) : sets.length===0&&archivedSets.length===0 ? (
+              )}
+
+              {sets.length===0&&archivedSets.length===0 ? (
                 <div style={{background:C.s1,border:`2px solid ${C.border}`,borderRadius:'16px',padding:'40px 24px',textAlign:'center'}}>
                   <div style={{fontSize:'15px',fontWeight:'500',marginBottom:'6px'}}>No sets yet</div>
                   <div style={{fontSize:'13px',color:C.text3,marginBottom:'20px'}}>Create your first set to get started</div>
@@ -879,7 +879,7 @@ export default function Home() {
               </div>
               {!user && (
                 <div style={{background:C.accentDim,border:`1px solid ${C.accent}40`,borderRadius:'12px',padding:'14px 18px',marginBottom:'20px',fontSize:'13px',color:C.accentText}}>
-                  Sign in to save your sets across sessions.
+                  Your sets save on this device. Sign in to sync across devices.
                 </div>
               )}
               <div style={{display:'flex',gap:'4px',marginBottom:'20px',background:C.s1,padding:'3px',borderRadius:'10px',border:`2px solid ${C.border}`}}>
