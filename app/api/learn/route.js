@@ -17,7 +17,7 @@ export async function POST(request) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + process.env.OPENAI_API_KEY },
         body: JSON.stringify({
-          model: 'gpt-4o',
+          model: 'gpt-6.2-sol',
           messages: [
             { role: 'system', content: 'You only respond with valid JSON. No markdown. knowledgePercent must always be an integer between 0 and 100, never a string.' },
             { role: 'user', content: 'Analyze these study sets and group them into specific academic subjects. CRITICAL GROUPING RULES:\n1. Use the EXACT course name — "Algebra 2" not "Mathematics", "AP US History" not "History"\n2. Topics that are subtopics of a course MUST be grouped under that course. Examples: "Arithmetic and Geometric Sequences" → Algebra 2, "Factoring Polynomials" → Algebra 2, "Supply and Demand" → AP Microeconomics\n3. NEVER create a subject for a single topic like "Sequences" or "Factoring" — these are units within a course\n4. If you are unsure whether a set belongs to an existing subject, it almost certainly does — group it there\n5. Only create a NEW subject if the content is genuinely from a completely different course\n6. "AP Language and Composition", "AP English Language and Composition", "AP Lang" are ALL the same course — use "AP Language and Composition"\n7. Use the set TITLE to determine the course — if the title says "for Algebra 2" or "Algebra 2 curriculum", it belongs to Algebra 2\n' + existingNote + '\n\nUse scores AND video watch status to estimate knowledge (0-100 integer only). Write 1-2 sentences to the user using "you".\n\nSets:\n' + setDescriptions + '\n\nRespond ONLY as JSON:\n[{"subject":"Algebra 2","knowledgePercent":72,"setTitles":["title1","title2"],"weakAreas":["topic1"],"strongAreas":["topic2"],"analysis":"You have a solid grasp of quadratic functions but need more work on sequences and series."}]' }
@@ -70,7 +70,7 @@ export async function POST(request) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + process.env.OPENAI_API_KEY },
         body: JSON.stringify({
-          model: 'gpt-4o',
+          model: 'gpt-6.2-sol',
           messages: [
             { role: 'system', content: 'You only respond with valid JSON. No markdown.' },
             { role: 'user', content: 'Suggest 4 free educational resources for a student studying "' + focusTopic + '". Weak areas to focus on: ' + (weakAreas?.join(', ')||subject) + '.\n\nCRITICAL: Only use these exact base URLs:\n- Khan Academy: https://www.khanacademy.org/search?page_search_query=TOPIC\n- OpenStax: https://openstax.org/subjects\n- Quizlet: https://quizlet.com/search?query=TOPIC&type=sets\n- Britannica: https://www.britannica.com/search?query=TOPIC\n\nDo NOT include any YouTube links. Text/practice resources only.\n\nRespond ONLY as JSON:\n[{"title":"Resource title","source":"Khan Academy","url":"https://...","description":"One sentence","type":"article|practice","focusArea":"which weak area this addresses"}]' }
@@ -104,7 +104,7 @@ export async function POST(request) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + process.env.OPENAI_API_KEY },
         body: JSON.stringify({
-          model: 'gpt-4o',
+          model: 'gpt-6.2-sol',
           messages: [
             { role: 'system', content: 'You only respond with valid JSON. No markdown. For any math expressions in questions, options, or explanations, always wrap them in $ signs like $x^2$ or $\\frac{n}{2}$. Never write raw LaTeX without $ delimiters.' },
             { role: 'user', content: prompt }
@@ -123,3 +123,4 @@ export async function POST(request) {
     return Response.json({ error: err.message }, { status: 500 })
   }
 }
+S

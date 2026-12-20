@@ -19,7 +19,7 @@ export async function POST(request) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${process.env.OPENAI_API_KEY}` },
       body: JSON.stringify({
-        model: 'gpt-4o',
+        model: 'gpt-6.2-sol',
         messages: [
           { role: 'system', content: 'You only respond with valid JSON arrays. No markdown. For any math expressions in questions, options, or explanations, always wrap them in $ signs like $x^2$ or $\\frac{n}{2}$. Never write raw LaTeX without $ delimiters.' },
           { role: 'user', content: prompt }
