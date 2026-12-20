@@ -991,7 +991,7 @@ export default function Home() {
                           <div style={{fontSize:'12px',color:C.text3}}>{user.emailAddresses?.[0]?.emailAddress}</div>
                         </div>
                       </div>
-                      <SignOutButton signOutCallback={()=>{ setSets([]); setArchivedSets([]); setSetsCreated(0); setStreak(0); setSubjects([]); setScreen('dashboard') }}>
+                      <SignOutButton redirectUrl="/">
                         <button style={{padding:'10px 18px',background:'transparent',border:`1px solid ${C.red}50`,borderRadius:'8px',color:C.red,fontSize:'14px',cursor:'pointer',fontFamily:'inherit',fontWeight:'500'}}>Sign out</button>
                       </SignOutButton>
                     </div>
