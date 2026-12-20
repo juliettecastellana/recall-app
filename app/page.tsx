@@ -1169,15 +1169,16 @@ export default function Home() {
                         </div>
                       )}
 
-                                            <div style={{background:C.accentDim,border:`1px solid ${C.accent}40`,borderRadius:'12px',padding:'12px 14px',marginBottom:'14px',fontSize:'13px',color:C.accentText,lineHeight:'1.5'}}>
-                        Each video pauses with questions as you watch. Answer them to check what you actually understood, and your recall score for this subject updates.
-                      </div>
                       <div style={{...serifStyle,fontSize:'14px',color:C.text,marginBottom:'10px'}}>
                         {selectedSubject.weakAreas?.length>0 ? `Videos: ${selectedSubject.weakAreas.slice(0,2).join(', ')}` : 'Recommended videos'}
                       </div>
                       {loadingVideos ? (
-                        <div style={{textAlign:'center',padding:'40px',color:C.text3}}>Finding videos...</div>
+                        <div style={{textAlign:'center',padding:'40px',color:C.text3}}>Finding videos and resources tailored to your weak spots...</div>
                       ) : (
+                        <>
+                        <div style={{background:C.accentDim,border:`1px solid ${C.accent}40`,borderRadius:'12px',padding:'12px 14px',marginBottom:'14px',fontSize:'13px',color:C.accentText,lineHeight:'1.5'}}>
+                          Each video pauses with questions as you watch. Answer them to check what you actually understood, and your recall score for this subject updates.
+                        </div>
                         <div className="grid-1">
                           {videos.map((v,i)=>(
                             <div key={i} onClick={()=>{navigate('learn');openVideo(v)}} style={{background:C.s1,border:`2px solid ${C.border}`,borderRadius:'14px',overflow:'hidden',cursor:'pointer',display:'flex',gap:'12px',padding:'12px'}}>
@@ -1192,6 +1193,7 @@ export default function Home() {
                             </div>
                           ))}
                         </div>
+                        </>
                       )}
                     </>
                   )}
