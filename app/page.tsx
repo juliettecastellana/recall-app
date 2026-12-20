@@ -166,6 +166,7 @@ export default function Home() {
   const [videoCorrect, setVideoCorrect] = useState(0)
   const [videoTotal, setVideoTotal] = useState(0)
   const videoProgressRef = useRef({})
+  const videoResultsRef = useRef({})
   const [history, setHistory] = useState([])
   const [justSignedIn, setJustSignedIn] = useState(false)
 
@@ -481,6 +482,7 @@ export default function Home() {
   async function openVideo(video, subjectOverride?) {
     setActiveVideo(video); setVideoQuestions([]); setCurrentQuestion(null)
     setQuestionAnswered(null); setVideoScore(null); setVideoCorrect(0); setVideoTotal(0)
+    videoResultsRef.current = {}
     const inProgressSet = {
       title: `${video.title.slice(0,40)}${video.title.length>40?'...':''}`,
       type: 'video', typeLabel: 'Video', count: 0, cards: [],
@@ -527,15 +529,20 @@ export default function Home() {
     const newCorrect = correct ? videoCorrect + 1 : videoCorrect
     if (correct) setVideoCorrect(newCorrect)
     const currentIdx = videoQuestions.findIndex(q => q.q === currentQuestion.q)
+    videoResultsRef.current[currentIdx] = { correct, option }
     const answeredCount = currentIdx + 1
     const currentScore = Math.round(((videoCorrect + (correct ? 1 : 0)) / answeredCount) * 100)
     setSets(prev => prev.map(s => s.videoId === activeVideo?.id ? {...s, score: currentScore, videoProgress: {answered: answeredCount, total: videoQuestions.length, inProgress: answeredCount < videoQuestions.length}} : s))
     if (currentIdx === videoQuestions.length - 1) {
       const finalScore = Math.round((newCorrect / videoQuestions.length) * 100)
       setVideoScore(finalScore)
-      const correctQs = videoQuestions.filter((q,i) => i < currentIdx)
+      const correctQs = []
       const incorrectQs = []
-      videoQuestions.forEach((q, i) => { if (i === currentIdx) { if (correct) correctQs.push(q); else incorrectQs.push({...q, userAnswer: option}) } })
+      videoQuestions.forEach((q, i) => {
+        const r = videoResultsRef.current[i]
+        if (!r) return
+        if (r.correct) correctQs.push(q); else incorrectQs.push({...q, userAnswer: r.option})
+      })
       const finalSets = sets.map(s => s.videoId === activeVideo?.id ? {...s, score: finalScore, videoProgress: {answered: videoQuestions.length, total: videoQuestions.length, inProgress: false}} : s)
       setSets(finalSets); save(finalSets, archivedSets, setsCreated, streak, null)
       if (selectedSubject) {
@@ -768,7 +775,15 @@ export default function Home() {
                   to sync them across devices.
                 </div>
               )}
-
+              
+                          {sets.length>0 && (
+                <div style={{background:C.accentDim,border:`1px solid ${C.accent}40`,borderRadius:'12px',padding:'14px 16px',marginBottom:'20px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',flexWrap:'wrap'}}>
+                  <div style={{fontSize:'13px',color:C.accentText,lineHeight:'1.5',flex:1,minWidth:'200px'}}>
+                    Not sure what you still don't know? Open <b>✨ Recall Map</b> to see your weak spots by subject and get videos and resources that target them.
+                  </div>
+                  <button onClick={()=>navTo('learn')} style={{padding:'8px 16px',background:C.accent,border:'none',borderRadius:'8px',color:'white',fontSize:'13px',cursor:'pointer',fontFamily:'inherit',fontWeight:'500',flexShrink:0}}>Open Recall Map</button>
+                </div>
+              )}
               {sets.length===0&&archivedSets.length===0 ? (
                 <div style={{background:C.s1,border:`2px solid ${C.border}`,borderRadius:'16px',padding:'40px 24px',textAlign:'center'}}>
                   <div style={{fontSize:'15px',fontWeight:'500',marginBottom:'6px'}}>No sets yet</div>
@@ -900,7 +915,7 @@ export default function Home() {
                   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px'}}>
                     <div style={{display:'flex',alignItems:'center',gap:'8px',flex:1}}>
                       <label style={{fontSize:'13px',color:C.text2,flexShrink:0}}>{howMany}</label>
-                      <input type="number" min="1" max="50" value={cardCount} onChange={e=>setCardCount(e.target.value)} className="inp" style={{width:'65px'}}/>
+                      <input type="number" min="1" max="50" value={cardCount} onChange={e=>setCardCount(Number(e.target.value))} className="inp" style={{width:'65px'}}/>
                     </div>
                     {btnPrimary(generate,loading?'Generating...':'Generate',{padding:'12px 20px',fontSize:'14px',opacity:loading?0.6:1,flexShrink:0})}
                   </div>
@@ -1016,7 +1031,7 @@ export default function Home() {
                   <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',marginBottom:'4px'}}>
                     <div style={{flex:1}}>
                       <h1 style={{fontSize:'28px',marginBottom:'4px',...serifStyle,textAlign:selectedSubject?'left':'center'}}>{selectedSubject?selectedSubject.subject:'Recall Map'}</h1>
-                      <p style={{fontSize:'13px',color:C.text3,marginBottom:'20px'}}>{selectedSubject?'Videos and resources tailored to what you need to review':''}</p>
+                      <p style={{fontSize:'13px',color:C.text3,marginBottom:'20px'}}>{selectedSubject?'Videos and resources tailored to what you need to review':'Pick a subject to see what you need to review. Every video has questions built in.'}</p>
                     </div>
                     {selectedSubject&&(
                       <button onClick={()=>{setSelectedSubject(null);setVideos([]);setResources([])}} style={{padding:'8px 14px',background:'transparent',border:`1px solid ${C.border2}`,borderRadius:'8px',color:C.text2,fontSize:'13px',cursor:'pointer',fontFamily:'inherit',marginTop:'4px',flexShrink:0}}>← Back</button>
@@ -1154,6 +1169,9 @@ export default function Home() {
                         </div>
                       )}
 
+                                            <div style={{background:C.accentDim,border:`1px solid ${C.accent}40`,borderRadius:'12px',padding:'12px 14px',marginBottom:'14px',fontSize:'13px',color:C.accentText,lineHeight:'1.5'}}>
+                        Each video pauses with questions as you watch. Answer them to check what you actually understood, and your recall score for this subject updates.
+                      </div>
                       <div style={{...serifStyle,fontSize:'14px',color:C.text,marginBottom:'10px'}}>
                         {selectedSubject.weakAreas?.length>0 ? `Videos: ${selectedSubject.weakAreas.slice(0,2).join(', ')}` : 'Recommended videos'}
                       </div>

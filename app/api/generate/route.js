@@ -24,7 +24,7 @@ export async function POST(request) {
           { role: 'system', content: 'You only respond with valid JSON arrays. No markdown. For any math expressions in questions, options, or explanations, always wrap them in $ signs like $x^2$ or $\\frac{n}{2}$. Never write raw LaTeX without $ delimiters.' },
           { role: 'user', content: prompt }
         ],
-        temperature: 0.7
+        
       })
     })
 
