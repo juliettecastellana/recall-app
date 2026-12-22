@@ -357,10 +357,14 @@ export default function Home() {
   function saveEditCard() {
     if (!editQ.trim() || !editA.trim()) return
     const updatedQ = editQ.trim(); const updatedA = editA.trim()
-    const newSessionCards = sessionCards.map((c, i) => i === editingCard ? {...c, q: updatedQ, a: updatedA} : c)
-    setSessionCards(newSessionCards)
-    const targetCard = sessionCards[editingCard]
-    const newActiveCards = activeCards.map(c => c.q === targetCard.q ? {...c, q: updatedQ, a: updatedA} : c)
+    const isSheet = currentType === 'sheet'
+    if (!isSheet) {
+      const newSessionCards = sessionCards.map((c, i) => i === editingCard ? {...c, q: updatedQ, a: updatedA} : c)
+      setSessionCards(newSessionCards)
+    }
+    const targetCard = isSheet ? activeCards[editingCard] : sessionCards[editingCard]
+    if (!targetCard) { setEditingCard(null); return }
+    const newActiveCards = activeCards.map((c, i) => (isSheet ? i === editingCard : c.q === targetCard.q) ? {...c, q: updatedQ, a: updatedA} : c)
     setActiveCards(newActiveCards)
     const newSets = sets.map(s => s.title === currentSetName ? {...s, cards: newActiveCards} : s)
     setSets(newSets); save(newSets, archivedSets, setsCreated, streak, null); setEditingCard(null)
